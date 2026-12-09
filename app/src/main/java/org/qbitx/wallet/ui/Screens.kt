@@ -56,7 +56,6 @@ import org.qbitx.wallet.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContracts
 
 // ==================== CARD STYLE ====================
@@ -197,6 +196,7 @@ fun WalletScreen(
     state: WalletUiState,
     onCreateWallet: () -> Unit,
     onImportWallet: (String) -> Unit,
+    onPickWalletFile: () -> Unit = {},
     onNavigateToSend: () -> Unit,
     onNavigateToReceive: () -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -282,7 +282,7 @@ fun WalletScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            WalletImportPanel(state,onImportWallet)
+            WalletImportPanel(state, onImportWallet, onPickWalletFile)
 
             Spacer(Modifier.height(24.dp))
 
@@ -1501,42 +1501,14 @@ fun HistoryScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ColumnScope.WalletImportPanel(state: WalletUiState,onImportWallet: (String)->Unit) {
+private fun ColumnScope.WalletImportPanel(
+    state: WalletUiState,
+    onImportWallet: (String) -> Unit,
+    onPickWalletFile: () -> Unit
+) {
     // Import wallet
     var showImport by remember { mutableStateOf(false) }
     var importKey by remember { mutableStateOf("") }
-    var importFileError by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-
-    val filePickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let {
-            try {
-                val bytes = requireNotNull(context.contentResolver.openInputStream(it)).use { stream ->
-                    val out=java.io.ByteArrayOutputStream()
-                    val buffer=ByteArray(8192)
-                    while(true) {
-                        val count=stream.read(buffer)
-                        if(count<0) break
-                        require(out.size()+count<=org.qbitx.wallet.data.CoreWalletDat.MAX_BYTES) { "File exceeds 32 MiB" }
-                        out.write(buffer,0,count)
-                    }
-                    out.toByteArray()
-                }
-                try {
-                    importFileError=null
-                    if(bytes.take(16).toByteArray().contentEquals("SQLite format 3\u0000".toByteArray())) {
-                        onImportWallet("qbx-core-dat:"+android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP))
-                    } else {
-                        require(bytes.size<=20000 && bytes.none { b -> b==0.toByte() }) { "Supported: unencrypted Core SQLite wallet.dat. Berkeley DB is not supported." }
-                        onImportWallet(bytes.toString(Charsets.UTF_8))
-                    }
-                } finally { bytes.fill(0) }
-            } catch (e: Exception) { importFileError=context.getString(R.string.import_file_error,e.message) }
-        }
-}
-
 OutlinedButton(
     onClick = { showImport = !showImport },
     modifier = Modifier
@@ -1551,14 +1523,14 @@ OutlinedButton(
     Text(stringResource(R.string.btn_import_wallet), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 }
 
-importFileError?.let { Text(it,color=QBXRed) }
 if (showImport) {
     Spacer(Modifier.height(12.dp))
 
     Text(stringResource(R.string.import_file_hint),fontSize=12.sp,color=QBXOnSurfaceDim)
     // File import button
     Button(
-        onClick = { filePickerLauncher.launch(arrayOf("*/*")) },
+        onClick = onPickWalletFile,
+        enabled = !state.isLoading,
         modifier = Modifier.fillMaxWidth().height(48.dp),
         shape = RoundedCornerShape(8.dp),
         colors = ButtonDefaults.buttonColors(containerColor = QBXMint, contentColor = QBXInk)
@@ -1629,6 +1601,7 @@ fun SettingsScreen(
     onAddWallet: (String) -> Unit,
     onExportWalletDat: () -> ByteArray = { error("No wallet.dat exporter") },
     onImportWallet: (String)->Unit = {},
+    onPickWalletFile: () -> Unit = {},
     onChooseLanguage: ()->Unit = {}
 ) {
     val context = LocalContext.current
@@ -1755,7 +1728,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(20.dp))
 
                 OutlinedButton(onClick=onChooseLanguage,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.language_setting)) }
-                WalletImportPanel(state,onImportWallet)
+                WalletImportPanel(state, onImportWallet, onPickWalletFile)
                 Spacer(Modifier.height(16.dp))
 
                 // Backup / Export section

@@ -7,21 +7,20 @@ See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
 
 ## Install or update
 
-1. Download [QBitX-Android-0.1.0.apk](https://github.com/q-bitx/Android-wallet/releases/download/v0.1.0/QBitX-Android-0.1.0.apk)
-   from the [official GitHub release](https://github.com/q-bitx/Android-wallet/releases/tag/v0.1.0).
+1. Download [QBitX-Android-0.1.1.apk](https://github.com/q-bitx/Android-wallet/releases/download/v0.1.1/QBitX-Android-0.1.1.apk)
+   from the [official GitHub release](https://github.com/q-bitx/Android-wallet/releases/tag/v0.1.1).
    The release also includes a SHA-256 checksum.
 2. On Android 8.0 or later, open the APK. If Android prompts you, allow installs
    from the browser or file manager you used. You can turn that permission off
    again after installation. Set an Android screen lock before opening the wallet.
-3. If you already use the Q-BitX preview, install over it. Keep a verified backup
+3. If Q-BitX Wallet is already installed, install the update over it. Keep a verified backup
    before updating and do not uninstall or clear app data to apply this release.
-   The visible version is 0.1.0 and its Android version code is 37, up from 36 in
-   preview 1.6.10.
+   The visible version is 0.1.1 and its Android version code is 38.
 
 On Windows, compare the hash with the release checksum using PowerShell:
 
 ```powershell
-Get-FileHash .\QBitX-Android-0.1.0.apk -Algorithm SHA256
+Get-FileHash .\QBitX-Android-0.1.1.apk -Algorithm SHA256
 ```
 
 ## Create or restore a wallet
@@ -34,7 +33,8 @@ Get-FileHash .\QBitX-Android-0.1.0.apk -Algorithm SHA256
   any later accounts in their original order. An unrelated seed cannot restore
   separately imported keys. See [Seed format](SEED_FORMAT.md).
 - **Restore from a file.** Tap **Import Wallet → Import from file (wallet.dat)**
-  and select an unencrypted Q-BitX Core SQLite backup. The app imports its
+  and select an unencrypted Q-BitX Core SQLite backup. If Android asks for your
+  device PIN when you return from Files, confirm it to continue the import. The app imports its
   supported PQ keys as separate accounts. For the supported formats and limits,
   see [wallet.dat compatibility](WALLET_DAT.md).
 - **Back up all accounts.** Open **Settings → Export wallet.dat** and save the

@@ -1,6 +1,8 @@
 package org.qbitx.wallet
 
+import android.net.Uri
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.repeatOnLifecycle
@@ -21,6 +24,16 @@ class MainActivity : FragmentActivity() {
     }
     private var authenticated by mutableStateOf(false)
     private var authenticationPending = false
+    private var pendingWalletFile by mutableStateOf<Uri?>(null)
+    private val walletFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pendingWalletFile = uri
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("pendingWalletFile", pendingWalletFile?.toString())
+        outState.putBoolean("authenticationPending", authenticationPending)
+    }
     private val credentialResult = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -53,6 +66,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingWalletFile = savedInstanceState?.getString("pendingWalletFile")?.let(Uri::parse)
+        authenticationPending = savedInstanceState?.getBoolean("authenticationPending") ?: false
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
         setContent {
@@ -62,10 +77,10 @@ class MainActivity : FragmentActivity() {
                     LanguageScreen { tag -> LanguagePreferences.select(this,tag); recreate() }
                     return@QBitXWalletTheme
                 }
+                var currentScreen by rememberSaveable { mutableStateOf("home") }
                 if (!authenticated) return@QBitXWalletTheme
                 val viewModel: WalletViewModel = viewModel()
                 val state by viewModel.uiState.collectAsState()
-                var currentScreen by remember { mutableStateOf("home") }
                 var selectedReceiveAddress by remember { mutableStateOf("") }
                 androidx.compose.runtime.LaunchedEffect(currentScreen,state.hasWallet,state.isLocked,state.pendingSeed) {
                     if (state.hasWallet && !state.isLocked && state.pendingSeed==null && currentScreen in listOf("home","history")) {
@@ -103,6 +118,12 @@ class MainActivity : FragmentActivity() {
                         onUnlocked = { viewModel.unlock() }
                     )
                 } else {
+                    androidx.compose.runtime.LaunchedEffect(pendingWalletFile, state.isLoading) {
+                        val uri = pendingWalletFile
+                        if (authenticated && uri != null && !state.isLoading && viewModel.importWalletFile(uri)) {
+                            pendingWalletFile = null
+                        }
+                    }
                     BackHandler(enabled = currentScreen != "home") {
                         currentScreen = "home"
                     }
@@ -110,6 +131,7 @@ class MainActivity : FragmentActivity() {
                         "home" -> WalletScreen(
                             state = state,
                             onCreateWallet = { viewModel.createWallet() },
+                            onPickWalletFile = { walletFilePicker.launch(arrayOf("*/*")) },
                             onImportWallet = { backup -> viewModel.importWallet(backup) },
                             onNavigateToSend = { currentScreen = "send" },
                             onNavigateToReceive = { currentScreen = "receive" },
@@ -149,6 +171,7 @@ class MainActivity : FragmentActivity() {
                             onExportBackup = { viewModel.exportBackup() },
                             onExportWalletDat = { viewModel.exportWalletDat() },
                             onChooseLanguage = { choosingLanguage=true },
+                            onPickWalletFile = { walletFilePicker.launch(arrayOf("*/*")) },
                             onImportWallet = { viewModel.importWallet(it) },
                             onDeleteWallet = {
                                 viewModel.deleteWallet()

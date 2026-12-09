@@ -1,6 +1,9 @@
 package org.qbitx.wallet.ui
 
 import android.app.Application
+import android.net.Uri
+import org.qbitx.wallet.data.CoreWalletDat
+import java.io.ByteArrayOutputStream
 import org.qbitx.wallet.R
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -783,19 +786,57 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     fun exportWalletDat(): ByteArray = keyManager.exportWalletDat()
 
     fun importWallet(backup: String, name: String = "") {
-        if (paymentInProgress || _uiState.value.isLoading) return
+        runWalletImport {
+            if (backup.startsWith("qbx-core-dat:")) {
+                require(backup.length <= CoreWalletDat.MAX_BYTES * 4 / 3 + 32) { "Wallet file too large" }
+                val bytes = android.util.Base64.decode(backup.removePrefix("qbx-core-dat:"), android.util.Base64.NO_WRAP)
+                try { keyManager.importWalletDat(bytes, name) } finally { bytes.fill(0) }
+            } else {
+                keyManager.importRecovery(backup, name)
+            }
+        }
+    }
+
+    fun importWalletFile(uri: Uri): Boolean = runWalletImport {
+        val resolver = getApplication<Application>().contentResolver
+        val bytes = requireNotNull(resolver.openInputStream(uri)).use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            try {
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    require(output.size() + count <= CoreWalletDat.MAX_BYTES) { "File exceeds 32 MiB" }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            } finally {
+                buffer.fill(0)
+            }
+        }
+        try {
+            val sqliteHeader = "SQLite format 3\u0000".toByteArray()
+            if (bytes.size >= sqliteHeader.size && sqliteHeader.indices.all { bytes[it] == sqliteHeader[it] }) {
+                keyManager.importWalletDat(bytes)
+            } else {
+                require(bytes.size <= 20000 && bytes.none { it == 0.toByte() }) {
+                    "Supported: unencrypted Core SQLite wallet.dat. Berkeley DB is not supported."
+                }
+                keyManager.importRecovery(bytes.toString(Charsets.UTF_8))
+            }
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    private fun runWalletImport(performImport: () -> Unit): Boolean {
+        if (paymentInProgress || _uiState.value.isLoading) return false
         cancelBalanceRefresh()
-        val previousId=keyManager.getActiveWalletId()
+        val previousId = keyManager.getActiveWalletId()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                if (backup.startsWith("qbx-core-dat:")) {
-                    require(backup.length <= org.qbitx.wallet.data.CoreWalletDat.MAX_BYTES * 4 / 3 + 32) { "Wallet file too large" }
-                    val bytes=android.util.Base64.decode(backup.removePrefix("qbx-core-dat:"),android.util.Base64.NO_WRAP)
-                    try { keyManager.importWalletDat(bytes,name) } finally { bytes.fill(0) }
-                } else keyManager.importRecovery(backup, name)
-                }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { performImport() }
                 checkWallet()
                 if(previousId!=keyManager.getActiveWalletId()) resetAccountBalance()
                 _uiState.value = _uiState.value.copy(isLoading = false)
@@ -807,6 +848,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
         }
+        return true
     }
 
     fun deleteWallet() {
