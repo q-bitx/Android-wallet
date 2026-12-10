@@ -43,7 +43,6 @@ class WalletDatTest {
             android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, 0).use { db ->
                 db.execSQL("CREATE TABLE padding(data BLOB)")
                 db.execSQL("INSERT INTO padding VALUES(zeroblob(35 * 1024 * 1024))")
-                db.execSQL("DROP TABLE padding")
             }
             assertTrue(file.length() > CoreWalletDat.MAX_BYTES)
             manager.deleteAllWallets()
