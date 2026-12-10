@@ -258,7 +258,13 @@ class KeyManager(context: Context, preferencesOverride: android.content.SharedPr
     }
 
     fun importWalletDat(bytes: ByteArray, name: String=""): WalletInfo {
-        val recovered=CoreWalletDat.read(appContext,bytes)
+        return storeWalletDat(CoreWalletDat.read(appContext, bytes), name)
+    }
+
+    fun importWalletDat(input: java.io.InputStream): WalletInfo =
+        storeWalletDat(CoreWalletDat.read(appContext, input), "")
+
+    private fun storeWalletDat(recovered: List<CoreWalletDat.Recovery>, name: String): WalletInfo {
         return try { storeRecovered(recovered,name,true,false) } finally { recovered.forEach { it.clear() } }
     }
 

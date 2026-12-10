@@ -9,7 +9,8 @@ warning -> select a file destination. Export contains every PQ wallet/account st
 ## Supported data
 
 - Real, unencrypted Q-BitX Core SQLite wallet.dat, schema 0, mainnet application ID
-  0x51424954 (QBIT). File limit: 32 MiB; 100000 records; 1 to 1000 PQ key pairs.
+  0x51424954 (QBIT). File limit: 512 MiB when selected from Files. The importer streams the database
+  into private cache. The database may contain up to 100000 records and 1000 PQ key pairs.
 - Standard Core `dilpk` and `dilsk` records. Both legacy-wallet and descriptor-wallet
   checksum forms are accepted, followed by an actual signature/key-pair check.
 - Every PQ key becomes a separate selectable mobile wallet; the displayed balance

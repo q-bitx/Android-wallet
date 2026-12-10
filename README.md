@@ -7,20 +7,20 @@ See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
 
 ## Install or update
 
-1. Download [QBitX-Android-0.1.1.apk](https://github.com/q-bitx/Android-wallet/releases/download/v0.1.1/QBitX-Android-0.1.1.apk)
-   from the [official GitHub release](https://github.com/q-bitx/Android-wallet/releases/tag/v0.1.1).
+1. Download [QBitX-Android-0.1.2.apk](https://github.com/q-bitx/Android-wallet/releases/download/v0.1.2/QBitX-Android-0.1.2.apk)
+   from the [official GitHub release](https://github.com/q-bitx/Android-wallet/releases/tag/v0.1.2).
    The release also includes a SHA-256 checksum.
 2. On Android 8.0 or later, open the APK. If Android prompts you, allow installs
    from the browser or file manager you used. You can turn that permission off
    again after installation. Set an Android screen lock before opening the wallet.
 3. If Q-BitX Wallet is already installed, install the update over it. Keep a verified backup
    before updating and do not uninstall or clear app data to apply this release.
-   The visible version is 0.1.1 and its Android version code is 38.
+   The visible version is 0.1.2 and its Android version code is 39.
 
 On Windows, compare the hash with the release checksum using PowerShell:
 
 ```powershell
-Get-FileHash .\QBitX-Android-0.1.1.apk -Algorithm SHA256
+Get-FileHash .\QBitX-Android-0.1.2.apk -Algorithm SHA256
 ```
 
 ## Create or restore a wallet

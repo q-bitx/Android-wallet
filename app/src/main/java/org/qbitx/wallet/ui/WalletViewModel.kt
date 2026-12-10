@@ -3,7 +3,6 @@ package org.qbitx.wallet.ui
 import android.app.Application
 import android.net.Uri
 import org.qbitx.wallet.data.CoreWalletDat
-import java.io.ByteArrayOutputStream
 import org.qbitx.wallet.R
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -799,33 +798,34 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
 
     fun importWalletFile(uri: Uri): Boolean = runWalletImport {
         val resolver = getApplication<Application>().contentResolver
-        val bytes = requireNotNull(resolver.openInputStream(uri)).use { stream ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
+        requireNotNull(resolver.openInputStream(uri)).buffered().use { stream ->
+            // Read at most one byte past the text limit while identifying the file.
+            val buffer = ByteArray(20_001)
             try {
-                while (true) {
-                    val count = stream.read(buffer)
+                stream.mark(16)
+                var size = 0
+                while (size < 16) {
+                    val count = stream.read(buffer, size, 16 - size)
                     if (count < 0) break
-                    require(output.size() + count <= CoreWalletDat.MAX_BYTES) { "File exceeds 32 MiB" }
-                    output.write(buffer, 0, count)
+                    size += count
                 }
-                output.toByteArray()
+                if (size == 16 && CoreWalletDat.hasSqliteHeader(buffer.copyOf(16))) {
+                    stream.reset()
+                    keyManager.importWalletDat(stream)
+                } else {
+                    while (size < buffer.size) {
+                        val count = stream.read(buffer, size, buffer.size - size)
+                        if (count < 0) break
+                        size += count
+                    }
+                    require(size < buffer.size && (0 until size).none { buffer[it] == 0.toByte() }) {
+                        "Supported: unencrypted Core SQLite wallet.dat. Berkeley DB is not supported."
+                    }
+                    keyManager.importRecovery(String(buffer, 0, size, Charsets.UTF_8))
+                }
             } finally {
                 buffer.fill(0)
             }
-        }
-        try {
-            val sqliteHeader = "SQLite format 3\u0000".toByteArray()
-            if (bytes.size >= sqliteHeader.size && sqliteHeader.indices.all { bytes[it] == sqliteHeader[it] }) {
-                keyManager.importWalletDat(bytes)
-            } else {
-                require(bytes.size <= 20000 && bytes.none { it == 0.toByte() }) {
-                    "Supported: unencrypted Core SQLite wallet.dat. Berkeley DB is not supported."
-                }
-                keyManager.importRecovery(bytes.toString(Charsets.UTF_8))
-            }
-        } finally {
-            bytes.fill(0)
         }
     }
 

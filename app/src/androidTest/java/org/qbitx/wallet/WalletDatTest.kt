@@ -32,6 +32,28 @@ class WalletDatTest {
         dat.fill(0)
         manager.deleteAllWallets()
     }
+    @Test fun streamsSqliteWalletLargerThan32MiB() {
+        val manager = KeyManager(context, auditPreferences())
+        val file = File.createTempFile("large-wallet-test-", ".dat", context.cacheDir)
+        try {
+            manager.restoreSeed(SeedWallet.fromEntropy(ByteArray(32)))
+            val expected = manager.getAddress()
+            val dat = manager.exportWalletDat()
+            try { file.writeBytes(dat) } finally { dat.fill(0) }
+            android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, 0).use { db ->
+                db.execSQL("CREATE TABLE padding(data BLOB)")
+                db.execSQL("INSERT INTO padding VALUES(zeroblob(35 * 1024 * 1024))")
+                db.execSQL("DROP TABLE padding")
+            }
+            assertTrue(file.length() > CoreWalletDat.MAX_BYTES)
+            manager.deleteAllWallets()
+            file.inputStream().use { manager.importWalletDat(it) }
+            assertEquals(expected, manager.getAddress())
+        } finally {
+            file.delete()
+            manager.deleteAllWallets()
+        }
+    }
     @Test fun allCoreGeneratedKeysImportLosslessly() {
         val folder=context.getExternalFilesDir(null)!!
         val file=File(folder,"core-rewritten-public-fixture.dat")

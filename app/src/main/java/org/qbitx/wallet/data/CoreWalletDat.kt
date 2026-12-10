@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import org.qbitx.wallet.crypto.AddressUtils
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 
 /** Real Core SQLite records, not a text backup renamed to .dat.
@@ -11,6 +12,7 @@ import java.security.MessageDigest
  */
 object CoreWalletDat {
     const val MAX_BYTES = 32 * 1024 * 1024
+    private const val MAX_FILE_BYTES = 512L * 1024 * 1024
     private val header = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     // Mainnet network magic, verified against kernel/chainparams.cpp.
     const val networkMagic: Int = 0x51424954
@@ -39,29 +41,58 @@ object CoreWalletDat {
         require(bytes.size in 100..MAX_BYTES && bytes.copyOfRange(0,16).contentEquals(header)) {
             "Supported: unencrypted Q-BitX Core SQLite wallet.dat with PQ keys. Berkeley DB is not supported."
         }
-        val file=temporary(context)
+        return bytes.inputStream().use { read(context, it) }
+    }
+
+    fun hasSqliteHeader(bytes: ByteArray): Boolean = bytes.contentEquals(header)
+
+    @Synchronized
+    fun read(context: Context, input: InputStream): List<Recovery> {
+        val file = temporary(context)
         try {
-            file.writeBytes(bytes)
+            file.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var size = 0L
+                try {
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        size += count
+                        require(size <= MAX_FILE_BYTES) { "Wallet file exceeds 512 MiB" }
+                        output.write(buffer, 0, count)
+                    }
+                    require(size >= 100) { "Truncated wallet file" }
+                } finally {
+                    buffer.fill(0)
+                }
+            }
+            file.inputStream().use { stream ->
+                val prefix = ByteArray(header.size)
+                require(stream.read(prefix) == header.size && hasSqliteHeader(prefix)) {
+                    "Supported: unencrypted Q-BitX Core SQLite wallet.dat with PQ keys."
+                }
+            }
             SQLiteDatabase.openDatabase(file.path,null,SQLiteDatabase.OPEN_READONLY).use { db ->
                 db.rawQuery("PRAGMA quick_check",null).use { require(it.moveToFirst() && it.getString(0)=="ok") { "Corrupt wallet database" } }
                 db.rawQuery("PRAGMA application_id",null).use { require(it.moveToFirst() && it.getInt(0)==networkMagic) { "Wallet is for another network" } }
                 db.rawQuery("PRAGMA user_version",null).use { require(it.moveToFirst() && it.getInt(0)==0) { "Unsupported wallet schema" } }
                 val records=mutableMapOf<String,ByteArray>()
-                db.rawQuery("SELECT key,value,length(key),length(value) FROM main LIMIT 100001",null).use { cursor ->
-                    var count=0
-                    while(cursor.moveToNext()) {
-                        require(++count<=100000 && cursor.getInt(2) in 1..4096 && cursor.getInt(3) in 0..1048576) { "Wallet database limits exceeded" }
-                        val k=cursor.getBlob(0); val typeLen=k[0].toInt() and 255
-                        require(typeLen<253 && k.size>=typeLen+1) { "Unsupported wallet record" }
-                        val type=String(k,1,typeLen,Charsets.US_ASCII)
-                        require(type !in setOf("mkey","ckey","dilithiumckey","walletdescriptorckey")) { "Encrypted Core wallet.dat is not supported. Use an offline decrypted backup; never upload it." }
-                        if(type in setOf("dilpk","dilsk","qbxseed")) {
-                            require(cursor.getInt(3)<=8192) { "Oversized key record" }
-                            records[AddressUtils.toHex(k)]=cursor.getBlob(1)
+                try {
+                    db.rawQuery("SELECT key,value,length(key),length(value) FROM main LIMIT 100001",null).use { cursor ->
+                        var count=0
+                        while(cursor.moveToNext()) {
+                            require(++count<=100000 && cursor.getInt(2) in 1..4096 && cursor.getInt(3) in 0..1048576) { "Wallet database limits exceeded" }
+                            val k=cursor.getBlob(0); val typeLen=k[0].toInt() and 255
+                            require(typeLen<253 && k.size>=typeLen+1) { "Unsupported wallet record" }
+                            val type=String(k,1,typeLen,Charsets.US_ASCII)
+                            require(type !in setOf("mkey","ckey","dilithiumckey","walletdescriptorckey")) { "Encrypted Core wallet.dat is not supported. Use an offline decrypted backup; never upload it." }
+                            if(type in setOf("dilpk","dilsk","qbxseed")) {
+                                require(cursor.getInt(3)<=8192) { "Oversized key record" }
+                                require(records.size < 3001) { "Too many wallet key records" }
+                                records[AddressUtils.toHex(k)]=cursor.getBlob(1)
+                            }
                         }
                     }
-                }
-                try {
                     val secrets=records.filterKeys { it.startsWith(AddressUtils.toHex(key("dilsk"))) }
                     require(secrets.size in 1..1000) { "Wallet must contain 1 to 1000 unencrypted PQ keys" }
                     val recovered=mutableListOf<Recovery>()
