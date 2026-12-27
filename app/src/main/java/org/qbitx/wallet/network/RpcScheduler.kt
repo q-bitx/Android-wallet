@@ -50,4 +50,4 @@ internal class RpcScheduler(
     }
 }
 
-class RpcThrottledException(val retrySeconds: Long) : RpcException("RPC busy. Retrying in $retrySeconds seconds.")
+class RpcThrottledException(val retrySeconds: Long) : RpcException("RPC rate limit reached. Please wait $retrySeconds seconds.")
