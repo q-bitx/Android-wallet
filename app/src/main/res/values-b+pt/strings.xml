@@ -189,4 +189,5 @@
     <string name="fee_recommended">Recomendada</string>
     <string name="fee_equal_estimates">Estimativas de taxas iguais são agrupadas em uma opção.</string>
     <string name="sync_auto_wait">A sincronização continuará automaticamente em %1$d s…</string>
+    <string name="sync_balance_updated">Saldo atualizado: %1$s</string>
 </resources>

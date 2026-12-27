@@ -621,6 +621,12 @@ fun WalletScreen(
                 Icon(Icons.Default.Shield, null, tint = QBXGreen.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
             }
 
+            if (state.balanceUpdatedAt > 0) {
+                Text(stringResource(R.string.sync_balance_updated,
+                    android.text.format.DateFormat.getDateFormat(LocalContext.current).format(java.util.Date(state.balanceUpdatedAt)) + " " +
+                    android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(state.balanceUpdatedAt))),
+                    modifier = Modifier.padding(top = 8.dp), fontSize = 12.sp, color = QBXOnSurfaceDim)
+            }
             // TX History
             if (state.syncWaitSeconds > 0 || (state.isScanningHistory && state.scanProgressText != null)) {
                 Spacer(Modifier.height(12.dp))

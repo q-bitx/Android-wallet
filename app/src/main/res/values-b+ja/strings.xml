@@ -189,4 +189,5 @@
     <string name="fee_recommended">推奨</string>
     <string name="fee_equal_estimates">同じネットワーク手数料の推定値は1つの選択肢にまとめられます。</string>
     <string name="sync_auto_wait">%1$d 秒後に同期を自動で再開します…</string>
+    <string name="sync_balance_updated">残高更新：%1$s</string>
 </resources>

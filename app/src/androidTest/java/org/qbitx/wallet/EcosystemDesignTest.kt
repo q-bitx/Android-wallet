@@ -25,12 +25,15 @@ class EcosystemDesignTest {
             QBitXWalletTheme { WalletScreen(
                 state=WalletUiState(hasWallet=true,address=legacy,witnessAddress=native,balance=12.5,
                     nodeConnected=true,chain="main",blockHeight=244089,activeWalletName="Main wallet",
+                    syncWaitSeconds=12,balanceUpdatedAt=1,
                     wallets=listOf(WalletInfo(0,"Main wallet",legacy))),
                 onCreateWallet={},onImportWallet={},onNavigateToSend={},onNavigateToReceive={},
                 onNavigateToSettings={},onNavigateToHistory={},onRefresh={},onSwitchWallet={},onAddWallet={}) }
         }
         compose.onNodeWithText("Q-Bit",substring=true).assertIsDisplayed()
         compose.onNodeWithText("12.50000000").assertIsDisplayed()
+        compose.onNodeWithText("Balance updated:",substring=true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Syncing automatically. Next request in 12 s…").performScrollTo().assertIsDisplayed()
         screenshot("wallet-dashboard")
     }
     @Test fun seedScreenHasAll24WordsAndRequiresCorrectBackupProof() {

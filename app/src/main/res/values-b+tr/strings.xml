@@ -189,4 +189,5 @@
     <string name="fee_recommended">Önerilen</string>
     <string name="fee_equal_estimates">Aynı ağ ücreti tahminleri tek bir seçenekte birleştirilir.</string>
     <string name="sync_auto_wait">Eşitleme %1$d sn sonra otomatik olarak devam edecek…</string>
+    <string name="sync_balance_updated">Bakiye güncellendi: %1$s</string>
 </resources>

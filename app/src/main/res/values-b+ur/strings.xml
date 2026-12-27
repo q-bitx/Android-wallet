@@ -189,4 +189,5 @@
     <string name="fee_recommended">تجویز کردہ</string>
     <string name="fee_equal_estimates">نیٹ ورک فیس کے برابر تخمینوں کو ایک اختیار میں یکجا کیا جاتا ہے۔</string>
     <string name="sync_auto_wait">سنک %1$d سیکنڈ میں خود بخود جاری ہوگا…</string>
+    <string name="sync_balance_updated">بیلنس اپ ڈیٹ: %1$s</string>
 </resources>

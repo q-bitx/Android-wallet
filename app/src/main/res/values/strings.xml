@@ -189,4 +189,5 @@
     <string name="fee_recommended">Recommended</string>
     <string name="fee_equal_estimates">Equal network fee estimates are combined into one option.</string>
     <string name="sync_auto_wait">Syncing automatically. Next request in %1$d s…</string>
+    <string name="sync_balance_updated">Balance updated: %1$s</string>
 </resources>

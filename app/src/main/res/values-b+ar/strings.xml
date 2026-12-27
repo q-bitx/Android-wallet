@@ -189,4 +189,5 @@
     <string name="fee_recommended">موصى بها</string>
     <string name="fee_equal_estimates">تُدمج تقديرات رسوم الشبكة المتساوية في خيار واحد.</string>
     <string name="sync_auto_wait">ستُستأنف المزامنة تلقائيًا خلال %1$d ث…</string>
+    <string name="sync_balance_updated">تحديث الرصيد: %1$s</string>
 </resources>

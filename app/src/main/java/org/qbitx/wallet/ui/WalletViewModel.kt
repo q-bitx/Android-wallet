@@ -174,7 +174,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         keyManager.setActiveWallet(id)
         checkWallet()
         _uiState.value = _uiState.value.copy(
-            balance = 0.0, unconfirmedBalance = 0.0,
+            balance = 0.0, balanceUpdatedAt = 0, syncWaitSeconds = 0, unconfirmedBalance = 0.0,
             immatureBalance = 0.0, immatureBlocks = 0,
             isScanningHistory = false, scanProgressText = null
         )
@@ -197,7 +197,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             keyManager.deleteWallet(id)
             checkWallet()
             _uiState.value = _uiState.value.copy(
-                balance = 0.0, unconfirmedBalance = 0.0,
+                balance = 0.0, balanceUpdatedAt = 0, syncWaitSeconds = 0, unconfirmedBalance = 0.0,
                 immatureBalance = 0.0, immatureBlocks = 0,
                 isScanningHistory = false, scanProgressText = null
             )

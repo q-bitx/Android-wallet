@@ -189,4 +189,5 @@
     <string name="fee_recommended">Рекомендуемая</string>
     <string name="fee_equal_estimates">Одинаковые сетевые оценки комиссии объединены в один вариант.</string>
     <string name="sync_auto_wait">Синхронизация продолжится автоматически через %1$d с…</string>
+    <string name="sync_balance_updated">Баланс обновлён: %1$s</string>
 </resources>

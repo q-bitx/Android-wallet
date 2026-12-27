@@ -189,4 +189,5 @@
     <string name="fee_recommended">Inirerekomenda</string>
     <string name="fee_equal_estimates">Pinagsasama sa isang opsyon ang magkakaparehong tantiya ng bayarin.</string>
     <string name="sync_auto_wait">Awtomatikong magpapatuloy ang sync sa loob ng %1$d s…</string>
+    <string name="sync_balance_updated">Na-update ang balanse: %1$s</string>
 </resources>

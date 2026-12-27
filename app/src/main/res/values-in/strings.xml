@@ -189,4 +189,5 @@
     <string name="fee_recommended">Disarankan</string>
     <string name="fee_equal_estimates">Estimasi biaya jaringan yang sama digabung menjadi satu pilihan.</string>
     <string name="sync_auto_wait">Sinkronisasi berlanjut otomatis dalam %1$d dtk…</string>
+    <string name="sync_balance_updated">Saldo diperbarui: %1$s</string>
 </resources>

@@ -189,4 +189,5 @@
     <string name="fee_recommended">권장</string>
     <string name="fee_equal_estimates">동일한 네트워크 수수료 추정치는 하나의 옵션으로 합쳐집니다.</string>
     <string name="sync_auto_wait">%1$d초 후 동기화가 자동으로 계속됩니다…</string>
+    <string name="sync_balance_updated">잔액 업데이트: %1$s</string>
 </resources>

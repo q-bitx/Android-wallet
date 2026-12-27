@@ -189,4 +189,5 @@
     <string name="fee_recommended">Empfohlen</string>
     <string name="fee_equal_estimates">Gleiche Gebührenschätzungen werden zu einer Option zusammengefasst.</string>
     <string name="sync_auto_wait">Synchronisierung wird in %1$d s automatisch fortgesetzt…</string>
+    <string name="sync_balance_updated">Kontostand aktualisiert: %1$s</string>
 </resources>

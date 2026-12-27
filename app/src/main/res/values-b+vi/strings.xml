@@ -189,4 +189,5 @@
     <string name="fee_recommended">Đề xuất</string>
     <string name="fee_equal_estimates">Các mức phí mạng ước tính giống nhau được gộp thành một lựa chọn.</string>
     <string name="sync_auto_wait">Đồng bộ sẽ tự động tiếp tục sau %1$d giây…</string>
+    <string name="sync_balance_updated">Số dư cập nhật: %1$s</string>
 </resources>
