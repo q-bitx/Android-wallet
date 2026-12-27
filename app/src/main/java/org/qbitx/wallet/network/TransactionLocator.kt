@@ -7,7 +7,7 @@ import kotlinx.coroutines.CancellationException
 internal class TransactionLocator(private val rpc: suspend (String,List<Any>) -> JsonObject) {
     private val blocks=BlockCoinbaseLookup(rpc)
     private suspend fun attempt(block:suspend ()->JsonObject):JsonObject? = try { block() }
-        catch(e:CancellationException) { throw e } catch(_:Exception) { null }
+        catch(e:CancellationException) { throw e } catch(e:RpcThrottledException) { throw e } catch(_:Exception) { null }
 
     suspend fun find(txid:String, height:Int?=null, blockHash:String?=null):JsonObject? {
         require(txid.matches(Regex("[0-9a-f]{64}")))

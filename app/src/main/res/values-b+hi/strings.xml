@@ -188,4 +188,5 @@
     <string name="tx_unknown">स्थिति उपलब्ध नहीं</string>
     <string name="fee_recommended">अनुशंसित</string>
     <string name="fee_equal_estimates">समान नेटवर्क शुल्क अनुमानों को एक विकल्प में जोड़ा गया है।</string>
+    <string name="sync_auto_wait">सिंक %1$d सेकंड में अपने आप जारी होगा…</string>
 </resources>

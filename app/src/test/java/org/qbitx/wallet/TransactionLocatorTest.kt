@@ -63,4 +63,12 @@ class TransactionLocatorTest {
         } }
         assertNull(locator.find(id,blockHash=hash))
     }
+    @Test fun throttlingDoesNotBecomeNotFoundOrTriggerFallbacks()=runBlocking {
+        var calls=0
+        try {
+            TransactionLocator { _,_->calls++;throw org.qbitx.wallet.network.RpcThrottledException(10) }.find(id)
+            fail("Throttle swallowed")
+        } catch(_:org.qbitx.wallet.network.RpcThrottledException) {}
+        assertEquals(1,calls)
+    }
 }

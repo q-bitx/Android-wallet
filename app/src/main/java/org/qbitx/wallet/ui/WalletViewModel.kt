@@ -13,6 +13,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import org.qbitx.wallet.crypto.AddressUtils
@@ -28,6 +29,8 @@ import org.qbitx.wallet.network.TxDetail
 import org.qbitx.wallet.network.FeeRates
 
 data class WalletUiState(
+    val syncWaitSeconds: Long = 0,
+    val balanceUpdatedAt: Long = 0,
     val pendingSendSummary: String? = null,
     val hasWallet: Boolean = false,
     val pendingSeed: String? = null,
@@ -79,7 +82,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     }
     private fun resetAccountBalance() {
         _uiState.value=_uiState.value.copy(balance=0.0,unconfirmedBalance=0.0,
-            immatureBalance=0.0,immatureBlocks=0,isScanningHistory=false,scanProgressText=null)
+            immatureBalance=0.0,immatureBlocks=0,isScanningHistory=false,scanProgressText=null,balanceUpdatedAt=0,syncWaitSeconds=0)
     }
     private var paymentInProgress = false
     private var sendApproval: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
@@ -89,6 +92,9 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<WalletUiState> = _uiState.asStateFlow()
 
     init {
+        rpcClient.onSyncWait = { seconds ->
+            _uiState.update { it.copy(syncWaitSeconds = seconds) }
+        }
         val hasPIN = keyManager.hasPin()
         _uiState.value = _uiState.value.copy(isLocked = hasPIN, hasPin = hasPIN)
         val savedUrl = keyManager.getSavedRpcUrl()
@@ -203,6 +209,8 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
 
     fun connectToNode(rpcUrl: String) {
         if (paymentInProgress) return
+        cancelBalanceRefresh()
+        cancelAddressBalances()
         viewModelScope.launch {
             try {
                 val normalizedUrl = NodeRpcClient.normalizeRpcUrl(rpcUrl)
@@ -261,6 +269,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshBalance() {
         if (paymentInProgress || _uiState.value.isLoading || _uiState.value.isLocked || isRefreshing || addressBalanceJob?.isActive == true) return
         val generation=++refreshGeneration
+        isRefreshing = true
         refreshJob = viewModelScope.launch {
             isRefreshing = true
             val walletId = keyManager.getActiveWalletId()
@@ -277,11 +286,14 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                     val spendable = scanResult.totalAmount - scanResult.immatureAmount
                     val pendingDelta = pendingOutDelta(_uiState.value.txHistory)
                     _uiState.value = _uiState.value.copy(
-                        balance = spendable, error = null, nodeConnected = true,
+                        balance = spendable, balanceUpdatedAt = System.currentTimeMillis(), error = null, nodeConnected = true,
                         unconfirmedBalance = pendingDelta,
                         immatureBalance = scanResult.immatureAmount,
                         immatureBlocks = scanResult.immatureBlocks
                     )
+                    val info = infoDeferred.await()
+                    _uiState.value = _uiState.value.copy(blockHeight = info.blocks)
+                    priceDeferred.await()?.let { price -> _uiState.value = _uiState.value.copy(qbxPriceUsdt = price) }
                     scanTxHistory(address, scanResult.unspents, generation)
                 }
 
@@ -317,7 +329,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         if (txidsToFetch.isEmpty()) return emptyList()
         val myWitnessAddress = _uiState.value.witnessAddress
 
-        val semaphore = Semaphore(8)
+        val semaphore = Semaphore(2)
         val fetchedDetails: List<Pair<String, TxDetail?>> = coroutineScope {
             txidsToFetch.map { txid ->
                 async {

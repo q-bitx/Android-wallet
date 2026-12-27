@@ -188,4 +188,5 @@
     <string name="tx_unknown">ไม่สามารถตรวจสอบสถานะได้</string>
     <string name="fee_recommended">แนะนำ</string>
     <string name="fee_equal_estimates">ค่าธรรมเนียมเครือข่ายที่ประเมินได้เท่ากันจะรวมเป็นตัวเลือกเดียว</string>
+    <string name="sync_auto_wait">การซิงค์จะดำเนินต่อโดยอัตโนมัติใน %1$d วินาที…</string>
 </resources>

@@ -33,14 +33,32 @@ import javax.net.ssl.X509TrustManager
 class NodeRpcClient(
     private var rpcUrl: String = "https://rpc.qbitx.org/"
 ) {
-    private val requestPacing = Mutex()
-    private var nextRequestNanos = 0L
-    private suspend fun paceRequest() = requestPacing.withLock {
-        val waitMillis = ((nextRequestNanos - System.nanoTime()) / 1_000_000L).coerceAtLeast(0)
-        if (waitMillis > 0) delay(waitMillis + 1)
-        nextRequestNanos = System.nanoTime() + 400_000_000L
+    private val scheduler = RpcScheduler()
+    @Volatile var onSyncWait: ((Long) -> Unit)? = null
+    private val cacheLock = Any()
+    private val lookupCache = linkedMapOf<String, Pair<Long, String>>()
+
+    private suspend fun executeScheduled(method: String, request: Request): Pair<Int, String> {
+        return RpcReadRetrier(scheduler) { onSyncWait?.invoke(it) }.execute(method) {
+            client.newCall(request).execute().use { response ->
+                val source = response.body?.source() ?: throw RpcException("Empty RPC response")
+                if (source.request(8_000_001L)) throw RpcException("RPC response exceeds 8 MB limit")
+                Triple(response.code, source.readUtf8(), response.header("Retry-After"))
+            }
+        }
     }
+
     companion object {
+        internal fun retryAfterSeconds(value: String?, fallback: Long): Long {
+            val numeric = value?.trim()?.toLongOrNull()
+            val seconds = numeric ?: try {
+                val date = java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+                ((date.toInstant().toEpochMilli() - System.currentTimeMillis() + 999) / 1000)
+            } catch (e: RpcThrottledException) { throw e
+        } catch (_: Exception) { fallback }
+            return seconds.coerceIn(1L, 3600L)
+        }
+
         fun normalizeRpcUrl(rawUrl: String): String {
             val trimmed = rawUrl.trim()
             if (trimmed.isEmpty()) {
@@ -82,6 +100,7 @@ class NodeRpcClient(
 
     fun configure(rpcUrl: String) {
         this.rpcUrl = normalizeRpcUrl(rpcUrl)
+        synchronized(cacheLock) { lookupCache.clear() }
     }
 
     private fun buildUrl(): String = normalizeRpcUrl(rpcUrl)
@@ -125,12 +144,16 @@ class NodeRpcClient(
             .post(body.toRequestBody(JSON))
 
         val request = requestBuilder.build()
-        paceRequest()
-        val (httpCode, responseBody) = client.newCall(request).execute().use { response ->
-            val source = response.body?.source() ?: throw RpcException("Empty RPC response")
-            if (source.request(8_000_001L)) throw RpcException("RPC response exceeds 8 MB limit")
-            response.code to source.readUtf8()
+        // Only cache short-lived block locators, never balances, UTXOs or broadcast results.
+        val cacheable = method == "getblockhash" || method == "getblockheader"
+        val cacheKey = request.url.toString() + ":" + method + ":" + gson.toJson(params)
+        val cached = if (cacheable) synchronized(cacheLock) {
+            lookupCache[cacheKey]?.takeIf { System.nanoTime() / 1_000_000L - it.first < 3000L }?.second
+        } else null
+        if (cached != null) {
+            return@withContext JsonParser.parseString(cached).asJsonObject.apply { addProperty("id", id) }
         }
+        val (httpCode, responseBody) = executeScheduled(method, request)
 
         // Give a clear error for common HTTP failures (proxy 413, wrong path 405, etc.)
         // before attempting JSON parse — otherwise users see raw nginx HTML.
@@ -156,6 +179,10 @@ class NodeRpcClient(
         }
 
         if (json.get("id")?.asInt != id || !json.has("result")) throw RpcException("Mismatched or incomplete RPC response")
+        if (cacheable) synchronized(cacheLock) {
+            while (lookupCache.size >= 256) lookupCache.remove(lookupCache.keys.first())
+            lookupCache[cacheKey] = (System.nanoTime() / 1_000_000L) to responseBody
+        }
         json
     }
 
@@ -227,12 +254,9 @@ class NodeRpcClient(
             .post(body.toRequestBody(JSON))
 
         val req = requestBuilder.build()
-        val response = client.newCall(req).execute()
-        val responseBody = response.body?.string()
+        val (creationCode, responseBody) = executeScheduled("createrawtransaction", req)
+        if (creationCode !in 200..299) throw RpcException(httpErrorMessage(creationCode, responseBody))
 
-        if (!response.isSuccessful) {
-            throw RpcException(httpErrorMessage(response.code, responseBody))
-        }
         if (responseBody == null) {
             throw RpcException("Leere Antwort vom Node")
         }
@@ -267,6 +291,7 @@ class NodeRpcClient(
             // Exact QBX/kvB -> sat/vB conversion avoids a floating-point overshoot before ceil.
             FeeRates.fromCoinsPerKvB(feePerKvB)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: RpcThrottledException) { throw e
         } catch (_: Exception) {
             null
         }
@@ -297,6 +322,7 @@ class NodeRpcClient(
             val result = call("validateaddress", address)
             val obj = result.getAsJsonObject("result") ?: return false
             obj.get("isvalid")?.asBoolean ?: false
+        } catch (e: RpcThrottledException) { throw e
         } catch (_: Exception) {
             false
         }
@@ -347,6 +373,7 @@ class NodeRpcClient(
 
             TxDetail(txid, confs, time, vouts, vinList,tx.get("blockhash")?.asString)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: RpcThrottledException) { throw e
         } catch (_: Exception) {
             null
         }
@@ -366,7 +393,8 @@ class NodeRpcClient(
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
-            } catch (_: Exception) {}
+            } catch (e: RpcThrottledException) { throw e
+        } catch (_: Exception) {}
         }
         return false
     }
@@ -401,6 +429,7 @@ class NodeRpcClient(
                 }
             }
             null
+        } catch (e: RpcThrottledException) { throw e
         } catch (_: Exception) {
             null
         }
@@ -411,6 +440,7 @@ class NodeRpcClient(
         return try {
             getBlockchainInfo()
             true
+        } catch (e: RpcThrottledException) { throw e
         } catch (_: Exception) {
             false
         }
@@ -433,4 +463,4 @@ data class TxDetail(
     val blockHash: String? = null
 )
 
-class RpcException(message: String) : Exception(message)
+open class RpcException(message: String) : Exception(message)

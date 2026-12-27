@@ -188,4 +188,5 @@
     <string name="tx_unknown">Estado no disponible</string>
     <string name="fee_recommended">Recomendada</string>
     <string name="fee_equal_estimates">Las estimaciones de comisión iguales se agrupan en una opción.</string>
+    <string name="sync_auto_wait">La sincronización continuará automáticamente en %1$d s…</string>
 </resources>

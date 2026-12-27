@@ -622,7 +622,7 @@ fun WalletScreen(
             }
 
             // TX History
-            if (state.isScanningHistory && state.scanProgressText != null) {
+            if (state.syncWaitSeconds > 0 || (state.isScanningHistory && state.scanProgressText != null)) {
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier
@@ -637,7 +637,7 @@ fun WalletScreen(
                         color = QBXMint
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text(state.scanProgressText!!, fontSize = 13.sp, color = QBXOnSurfaceDim)
+                    Text(if (state.syncWaitSeconds > 0) stringResource(R.string.sync_auto_wait, state.syncWaitSeconds) else state.scanProgressText.orEmpty(), fontSize = 13.sp, color = QBXOnSurfaceDim)
                 }
             }
             if (state.txHistory.isNotEmpty()) {
@@ -1360,9 +1360,13 @@ fun HistoryScreen(
             }
         }
 
+        if (state.syncWaitSeconds > 0 && state.txHistory.isNotEmpty()) {
+            Text(stringResource(R.string.sync_auto_wait, state.syncWaitSeconds),
+                modifier = Modifier.padding(16.dp), color = QBXOnSurfaceDim, fontSize = 13.sp)
+        }
         if (state.txHistory.isEmpty()) {
             // Empty state
-            if (state.isScanningHistory && state.scanProgressText != null) {
+            if (state.syncWaitSeconds > 0 || (state.isScanningHistory && state.scanProgressText != null)) {
                 Spacer(Modifier.height(24.dp))
                 Row(
                     modifier = Modifier
@@ -1378,7 +1382,7 @@ fun HistoryScreen(
                         color = QBXMint
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text(state.scanProgressText!!, fontSize = 13.sp, color = QBXOnSurfaceDim)
+                    Text(if (state.syncWaitSeconds > 0) stringResource(R.string.sync_auto_wait, state.syncWaitSeconds) else state.scanProgressText.orEmpty(), fontSize = 13.sp, color = QBXOnSurfaceDim)
                 }
             }
             Column(

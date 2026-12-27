@@ -24,12 +24,12 @@ class StableUpgradeProbe {
         val mnemonic = List(23) { "abandon" }.joinToString(" ") + " art"
 
         if (phase == "write") {
-            assertEquals("1.6.10-fee-options-preview", version.versionName)
+            assertEquals("0.1.2", version.versionName)
             assertFalse("Use an empty test installation", manager.hasWallet())
             manager.restoreSeed(mnemonic, "Public test wallet")
             manager.confirmSeed()
         } else {
-            assertEquals("0.1.0", version.versionName)
+            assertEquals("0.1.3", version.versionName)
         }
 
         val accounts = manager.listWallets()

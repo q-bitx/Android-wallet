@@ -188,4 +188,5 @@
     <string name="tx_unknown">Hindi available ang status</string>
     <string name="fee_recommended">Inirerekomenda</string>
     <string name="fee_equal_estimates">Pinagsasama sa isang opsyon ang magkakaparehong tantiya ng bayarin.</string>
+    <string name="sync_auto_wait">Awtomatikong magpapatuloy ang sync sa loob ng %1$d s…</string>
 </resources>

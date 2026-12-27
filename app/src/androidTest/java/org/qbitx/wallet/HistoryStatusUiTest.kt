@@ -28,4 +28,12 @@ class HistoryStatusUiTest {
         show(-1);compose.onNodeWithText("Status unavailable").assertIsDisplayed()
         compose.onNodeWithText("Pending").assertDoesNotExist()
     }
+    @Test fun automaticWaitKeepsExistingHistoryVisible() {
+        val record=TxRecord("a".repeat(64),"recipient",0.005,"0.00002245 QBX",1,0,"out",40)
+        compose.setContent { QBitXWalletTheme {
+            HistoryScreen(WalletUiState(txHistory=listOf(record),syncWaitSeconds=12,nodeConnected=true),onBack={})
+        } }
+        compose.onNodeWithText("Syncing automatically. Next request in 12 s…").assertIsDisplayed()
+        compose.onNodeWithText("40 conf.").assertIsDisplayed()
+    }
 }

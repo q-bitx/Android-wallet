@@ -188,4 +188,5 @@
     <string name="tx_unknown">状态不可用</string>
     <string name="fee_recommended">推荐</string>
     <string name="fee_equal_estimates">相同的网络手续费估算合并为一个选项。</string>
+    <string name="sync_auto_wait">同步将在 %1$d 秒后自动继续…</string>
 </resources>
